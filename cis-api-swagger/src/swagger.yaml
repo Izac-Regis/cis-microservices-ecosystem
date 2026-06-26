@@ -1,0 +1,247 @@
+openapi: 3.0.3
+
+info:
+  title: CIS API Reference
+  description: |-
+    This is a sample CIS API based on the OpenAPI 3.0 specification.
+  version: 1.0.0
+
+security:
+  - BearerAuth: []
+
+paths:
+  /api/v1/topics:
+    get:
+      summary: Read All Topics
+      description: Returns a list of all topics.
+      operationId: getAllTopics
+      responses:
+        '200':
+          description: 200 Ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TopicResponse'
+              examples:
+                emptyArray:
+                  summary: Empty array
+                  value: []
+                nonEmptyArray:
+                  summary: Non Empty array
+                  value:
+                    - id: "4e542f0d-f9ff-47c3-88e2-90f6e82b0ac9"
+                      name: "topic 1"
+                      description: "topic 1"
+                      totalIdeasCount: 0
+                      createdAt: "2026-03-25 14:00:00"
+                      createdBy:
+                        id: "4e542f0d-f9ff-47c3-88e2-90f6e82b0ac9"
+                        name: "javier"
+                        login: "jroca"
+    post:
+      summary: Create a New Topic
+      description: Creates a new topic. Requires Bearer Token authorization.
+      operationId: createTopic
+      requestBody:
+        description: Request body to create a new topic
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopicCreateRequest'
+      responses:
+        '201':
+          description: Created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopicResponse'
+        '400':
+          description: Bad Request. Returned if Name or Description values are null or empty.
+
+  /api/v1/topics/{topicId}/ideas:
+    get:
+      summary: Read All Ideas of certain Topic
+      description: Returns a list of ideas of a certain topic. Requires Bearer Token authorization.
+      operationId: getTopicIdeas
+      parameters:
+        - name: topicId
+          in: path
+          required: true
+          description: ID of the topic
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: 200 Ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IdeaResponse'
+              examples:
+                emptyArray:
+                  summary: Empty Array
+                  value: [ ]
+                nonEmptyArray:
+                  summary: Non-empty Array
+                  value:
+                    - id: "4e542f0d-f9ff-47c3-88e2-90f6e82b0ac9"
+                      content: "watch movies"
+                      votesCount: 0
+                      votedBy: [ ]
+                      createdAt: "2026-03-25 14:00:00"
+                      topic:
+                        id: "4e542f0d-f9ff-47c3-88e2-90f6e82b0ac9"
+                        name: "topic 1"
+                      createdBy:
+                        id: "4e542f0d-f9ff-47c3-88e2-90f6e82b0ac9"
+                        name: "javier"
+                        login: "jroca"
+        '404':
+          description: Not Found. Returned if topicId value from the Request Path does not exist.
+    post:
+      summary: Create a New Idea
+      description: Creates a new idea inside a topic. Requires Bearer Token authorization.
+      operationId: createIdea
+      parameters:
+        - name: topicId
+          in: path
+          required: true
+          description: ID of the topic
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        description: Request body to create a new idea
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdeaCreateRequest'
+      responses:
+        '201':
+          description: Created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdeaResponse'
+        '400':
+          description: Bad Request. Returned if content is null or empty.
+        '404':
+          description: Not Found. Returned if topicId does not exist.
+          
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    TopicCreateRequest:
+      type: object
+      required:
+        - name
+        - description
+      properties:
+        name:
+          type: string
+          minLength: 1
+          description: The name of the topic. Cannot be empty.
+          example: "topic 1"
+        description:
+          type: string
+          minLength: 1
+          description: The description of the topic. Cannot be empty.
+          example: "topic 1"
+
+    TopicResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "4e542f0d-f9ff-47c3-88e2-90f6e82b0ac9"
+        name:
+          type: string
+          example: "topic 1"
+        description:
+          type: string
+          example: "topic 1"
+        totalIdeasCount:
+          type: integer
+          example: 0
+        createdAt:
+          type: string
+          example: "2026-03-25 14:00:00"
+        createdBy:
+          $ref: '#/components/schemas/UserShortInfo'
+
+    UserShortInfo:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "4e542f0d-f9ff-47c3-88e2-90f6e82b0ac9"
+        name:
+          type: string
+          example: "javier"
+        login:
+          type: string
+          example: "jroca"
+          
+    IdeaCreateRequest:
+      type: object
+      required:
+        - content
+      properties:
+        content:
+          type: string
+          minLength: 1
+          description: The content of the idea. Cannot be empty.
+          example: "watch movies"
+          
+    IdeaResponse:
+      type: object
+      required:
+        - id
+        - content
+        - votesCount
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "4e542f0d-f9ff-47c3-88e2-90f6e82b0ac9"
+        content:
+          type: string
+          example: "watch movies"
+        votesCount:
+          type: integer
+          example: 0
+        votedBy:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserShortInfo'
+          example: []
+        createdAt:
+          type: string
+          example: "2026-03-25 14:00:00"
+        topic:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+              example: "4e542f0d-f9ff-47c3-88e2-90f6e82b0ac9"
+            name:
+              type: string
+              example: "topic 1"
+        createdBy:
+          $ref: '#/components/schemas/UserShortInfo'

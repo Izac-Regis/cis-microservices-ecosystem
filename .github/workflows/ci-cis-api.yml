@@ -1,0 +1,93 @@
+name: CIS API CI
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'cis-api/**'
+      - '.github/workflows/ci-cis-api.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'cis-api/**'
+      - '.github/workflows/ci-cis-api.yml'
+
+jobs:
+  build_and_test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./cis-api
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Lint Code (dotnet format)
+        run: dotnet format --verify-no-changes
+
+      - name: Restore dependencies
+        run: dotnet restore CisApi.sln
+
+      - name: Build
+        run: dotnet build CisApi.sln --no-restore
+
+      - name: Test and Coverage
+        run: |
+          dotnet tool install -g dotnet-reportgenerator-globaltool
+          export PATH="$PATH:/home/runner/.dotnet/tools"
+          
+          dotnet test CisApi.sln --no-build --verbosity normal --collect:"XPlat Code Coverage" --results-directory ./TestResults -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Exclude="[*]*.Migrations.*,[*]*.MyDbContextModelSnapshot,[*]CisApi.Src.Infrastructure.IoC.*,[*]*.Extensions.*,[*]*.Dtos.UserDto,[*]CisApi.Src.Infrastructure.Auth.*,[*]*.Mappings.*,[*]*.Context.*"
+          
+          reportgenerator -reports:"./TestResults/**/*.xml" -targetdir:"./CoverageReport" -reporttypes:"Cobertura;TextSummary"
+          
+          cat ./CoverageReport/Summary.txt
+          
+          # Check thresholds
+          awk -F': ' '
+            /Line coverage:/ { lc = $2; gsub("%", "", lc) }
+            /Branch coverage:/ { bc = $2; split($2, a, "%"); bc = a[1] }
+            END {
+              print "Metrics -> Lines: " lc "%, Branches: " bc "%";
+              if (lc + 0 < 80.0) { print "Failed! Line coverage < 80%"; exit 1 }
+              if (bc + 0 < 70.0) { print "Failed! Branch coverage < 70%"; exit 1 }
+              print "Success! Thresholds met."
+            }
+          ' ./CoverageReport/Summary.txt
+
+      - name: Upload Coverage Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: cis-api-coverage
+          path: cis-api/CoverageReport/
+
+  migrate_and_validate:
+    if: github.ref == 'refs/heads/main'
+    needs: build_and_test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./cis-api
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Run Data Migration
+        run: bash scripts/migrate-to-mongo.sh
+
+      - name: Validate Data Integrity
+        run: bash scripts/validate-migration.sh
+
+      - name: Emergency Rollback
+        if: failure()
+        run: |
+          echo "Fault detected! Activating security network..."
+          bash scripts/rollback-to-mysql.sh

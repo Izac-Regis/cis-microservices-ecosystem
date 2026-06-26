@@ -1,0 +1,272 @@
+openapi: 3.0.3
+
+# informações gerais da API
+info:
+  title: User API Reference
+  description: |
+    This API provides endpoints for managing users in the system.
+    
+    The API follows an **API-First approach**, where the API contract
+    is defined before the backend implementation.
+    
+    Using this documentation, developers can explore endpoints,
+    understand request and response formats, and validate the API
+    specification before the service is implemented.
+  version: 1.0.0
+
+security:
+  - BearerAuth: []
+
+# agrupar endpoints no Swagger UI
+tags:
+  - name: Users
+    description: Operations related to user management
+
+paths:
+  # endpoint para criação de usuários
+  /api/v1/users:
+    post:
+      # informações do endpoint
+      tags:
+        - Users
+      summary: Create a new user
+      description: Creates a new user in the system.
+      operationId: createUser
+
+      # corpo da requisição enviado pelo cliente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+
+            # exemplo de payload enviado pelo cliente
+            example:
+              name: javier
+              login: jroca
+              password: pass123
+
+      responses:
+
+        # resposta de sucesso
+        '201':
+          description: User successfully created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+
+              # exemplo de resposta retornada pela API
+              example:
+                id: 4e542f0d-f9ff-47c3-88e2-90f6e82b0ac9
+                name: javier
+                login: jroca
+
+    # endpoint para get users
+    get:
+      tags:
+        - Users
+      summary: Get Users
+      description: Retrieves all user's details without requiring a request body.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: OK - Successful retrieval
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserResponse'
+              examples:
+                usersFound:
+                  summary: Example if users are found
+                  value:
+                    - id: "4e542f0d-f9ff-47c3-88e2-90f6e82b0ac9"
+                      name: "javier"
+                      login: "jroca"
+                    - id: "3e542f05-f9ff-47c3-88e2-90f6e82b0ac0"
+                      name: "juan"
+                      login: "jperez"
+                    - id: "9e5442505-69f0-47c3-88e2-00f6e82b0ac0"
+                      name: "jane"
+                      login: "jdoe"
+                noUsersFound:
+                  summary: Example if users are not found
+                  value: []
+
+  #end point para consultar dados de um usuários específico.
+  /api/v1/users/{id}:
+    get:
+      tags:
+        - Users
+      summary: Get User
+      description: Returns a user's details.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: User's unique identifier in GUID format
+          schema:
+            type: string
+            format: uuid
+            example: "4e542f0d-f9ff-47c3-88e2-90f6e82b0ac9"
+      responses:
+        '200':
+          description: OK - Successful retrieval
+          content:
+            application/json:
+              example:
+                id: "4e542f0d-f9ff-47c3-88e2-90f6e82b0ac9"
+                name: "javier"
+                login: "jroca"
+        '404':
+          description: Not Found - Usuário não encontrado.
+
+    # endpoint para deletar usuário
+    delete:
+      tags:
+        - Users
+      summary: Delete User
+      description: Deleta um usuário usando o seu identificador único.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identificador único do usuário no formato GUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content - Exclusão realizada com sucesso (Não retorna corpo na resposta).
+        '404':
+          description: Not Found - Usuário não encontrado.
+          content:
+            application/json:
+              example:
+                error: "User not found"
+
+    # endpoint para atualizar usuários
+    patch:
+      tags:
+        - Users
+      summary: Update User
+      description: Atualiza os detalhes de um usuário.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identificador único do usuário no formato GUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        description: Dados para atualização do usuário
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                login:
+                  type: string
+                password:
+                  type: string
+            examples:
+              UpdateNameOnly:
+                summary: Update user's name
+                value:
+                  name: "javier2"
+              UpdateLoginOnly:
+                summary: Update user's login
+                value:
+                  login: "jroca2"
+              UpdatePasswordOnly:
+                summary: Update user's password
+                value:
+                  password: "NewSecurePassword123!"
+              UpdateAll:
+                summary: Update name, login and password at once
+                value:
+                  name: "javier2"
+                  login: "jroca2"
+                  password: "NewSecurePassword123!"
+      responses:
+        '200':
+          description: OK - Usuário atualizado com sucesso.
+          content:
+            application/json:
+              example:
+                id: "4e542f0d-f9ff-47c3-88e2-90f6e82b0ac9"
+                name: "javier2"
+                login: "jroca2"
+        '400':
+          description: Bad Request - Entrada inválida.
+          content:
+            application/json:
+              examples:
+                InvalidName:
+                  summary: Invalid name input
+                  value:
+                    error: "Invalid name; cannot be null, empty or contain only space characters."
+                InvalidLogin:
+                  summary: Invalid login input
+                  value:
+                    error: "Invalid login; cannot be null, empty or contain only space characters."
+                InvalidPassword:
+                  summary: Invalid password input
+                  value:
+                    error: "Invalid password; cannot be null, empty or contain only space characters."
+        '404':
+          description: Not Found - Usuário não encontrado.
+          content:
+            application/json:
+              example:
+                error: "User not found"
+
+# componentes reutilizáveis da API
+components:
+  schemas:
+    # estrutura esperada para criar um usuário
+    CreateUserRequest:
+      type: object
+      required:
+        - name
+        - login
+        - password
+      properties:
+        name:
+          type: string
+          example: javier
+        login:
+          type: string
+          example: jroca
+        password:
+          type: string
+          example: pass123
+
+    # estrutura retornada pela API após criação do usuário
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 4e542f0d-f9ff-47c3-88e2-90f6e82b0ac9
+        name:
+          type: string
+          example: javier
+        login:
+          type: string
+          example: jroca

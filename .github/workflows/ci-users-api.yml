@@ -1,0 +1,66 @@
+name: Users API CI
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'users-api/**'
+      - '.github/workflows/ci-users-api.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'users-api/**'
+      - '.github/workflows/ci-users-api.yml'
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./users-api
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Verify, Checkstyle, Test and Coverage
+        run: mvn clean checkstyle:check test jacoco:report jacoco:check -Dtest=!UsersApiApplicationTests
+
+      - name: Upload Jacoco Coverage Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: users-api/target/site/jacoco/
+
+  migrate_and_validate:
+    if: github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./users-api
+        
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Run Data Migration
+        run: bash scripts/migrate-to-mongo.sh
+
+      - name: Validate Data Integrity
+        run: bash scripts/validate-migration.sh
+
+      - name: Emergency Rollback
+        if: failure()
+        run: |
+          echo "Fault detected! Activating security network..."
+          bash scripts/rollback-to-mysql.sh
